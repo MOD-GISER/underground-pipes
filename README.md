@@ -1,0 +1,13 @@
+# Alex West – Underground Pipes (3D viewer)
+Preliminary model made from the pipe plan DXF. Verify against the signed drawings before any site work.
+
+| File | What to edit |
+|---|---|
+| config.js | colours, title, "in progress" buildings |
+| pipes-data.js | one row per straight pipe (line, type, size, service, E/N, axis level) |
+| flow.js | flow arrows |
+| siteplan.js | site plan lines |
+| buildings/*.js | light building models |
+
+New building: add `buildings/<name>.js`, one `<script>` line in index.html, and one colour/link line in config.js.
+Coordinates: WGS 84 / UTM 35N. Z = pipe axis level from sea level.
