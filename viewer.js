@@ -207,7 +207,7 @@ function layerName(el){const L=C.layers[el.l];return el.pipe?'Underground pipe':
 function pipeAt(p,i){const x=p.w[0],y=p.w[1],z=p.w[2]/zEx,a=p.el.pipe.a,b=p.el.pipe.b,d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];
  let t=((x-a[0])*d[0]+(y-a[1])*d[1]+(z-a[2])*d[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);t=Math.max(0,Math.min(1,t));return{E:a[0]+d[0]*t+REF.E,N:a[1]+d[1]*t+REF.N,Z:a[2]+d[2]*t,slope:Math.abs(d[2])/(Math.hypot(d[0],d[1])||1e-6)};}
 function pipeRows(p){const q=p.el.pipe;if(!q)return'';const c=pipeAt(p),r=(k,v)=>'<div class="row s"><span>'+k+'</span><b>'+v+'</b></div>';
- return '<div class="sep"></div>'+r('Line',esc(q.tag))+r('Type',q.mat+' '+q.size)+r('Outside dia.',Math.round(q.od*1000)+' mm')+r('Carries',esc(q.srv))+
+ return '<div class="sep"></div>'+r('Line',esc(q.tag))+r('Type',q.mat+' '+q.size)+r('Outside dia.',Math.round(q.od*1000)+' mm')+r('Carries',esc(q.srv))+((window.APP_CONFIG.lines||{})[q.tag]?'<div class="pe">'+esc(window.APP_CONFIG.lines[q.tag])+'</div>':'')+
  r('Axis E',c.E.toFixed(3))+r('Axis N',c.N.toFixed(3))+'<div class="row"><span>Axis level (CL)</span><b>'+c.Z.toFixed(2)+'</b></div>'+r('Top (outside)',(c.Z+q.od/2).toFixed(2))+r('Bottom (outside)',(c.Z-q.od/2).toFixed(2))+
  (c.slope>0.05?'<div class="pe">Sloped part: top / bottom are approximate.</div>':'')+'<div class="pe" style="color:'+SC.LV[q.lv][0]+'">'+SC.LV[q.lv][1]+'</div>';}
 function renderPop(){const p=picks[picks.length-1];if(!p){pop.style.display='none';return;}const i=p.i;let extra='';

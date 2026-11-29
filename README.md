@@ -3,7 +3,7 @@ Preliminary model made from the pipe plan DXF. Verify against the signed drawing
 
 | File | What to edit |
 |---|---|
-| config.js | colours, title, "in progress" buildings |
+| config.js | colours, title, from/to text of every line, "in progress" buildings |
 | pipes-data.js | one row per straight pipe (line, type, size, service, E/N, axis level) |
 | flow.js | flow arrows |
 | siteplan.js | site plan lines |
@@ -11,3 +11,7 @@ Preliminary model made from the pipe plan DXF. Verify against the signed drawing
 
 New building: add `buildings/<name>.js`, one `<script>` line in index.html, and one colour/link line in config.js.
 Coordinates: WGS 84 / UTM 35N. Z = pipe axis level from sea level.
+
+## Version 2 (29 Nov 2026)
+Every line (UG-01 to UG-28A) was re-traced by hand from its start to its end. Pipes shown red in "Level check"
+have no level written on the drawing at that end; confirm them on the profiles or on site.
