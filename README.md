@@ -15,3 +15,12 @@ Coordinates: WGS 84 / UTM 35N. Z = pipe axis level from sea level.
 ## Version 2 (29 Nov 2026)
 Every line (UG-01 to UG-28A) was re-traced by hand from its start to its end. Pipes shown red in "Level check"
 have no level written on the drawing at that end; confirm them on the profiles or on site.
+
+## Fittings (added 2026-11-30)
+Elbows (mitred), tees and reducers are in `pipes-data.js` (`PIPES.fit`).
+- 179 elbows: 110 match an elbow on the drawing, 69 are marked CHECK (reason shown in the popup).
+- 20 tees / branches and 15 reducers.
+- 6 elbow blocks on the drawing are not modelled.
+- Layers panel: "Highlight fittings" shows them in white, and the ones to check in red.
+
+Note: elbows keep their own coordinates. If you move a pipe row by hand, move its elbow in `PIPES.fit` too.

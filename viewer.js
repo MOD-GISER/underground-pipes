@@ -138,10 +138,11 @@ function buildLines(){
 }
 // ---------------------------------------------------------------- state / UI
 const vis={};for(const k in C.layers)vis[k]=C.layers[k].visible;
-const AP=window.APP_CONFIG,SC=window.SCENE;let colorMode='type',showSite=true,showFlow=true,showGround=false,showProg=true;
+const AP=window.APP_CONFIG,SC=window.SCENE;let colorMode='type',hiFit=false,showSite=true,showFlow=true,showGround=false,showProg=true;
 const matOn={},srvOn={};for(const k in AP.materials)matOn[k]=true;for(const k in AP.services)srvOn[k]=true;
 function applyStyle(){for(const k in C.layers){const L=C.layers[k],p=L.pipe;if(!p)continue;vis[k]=matOn[p.mat]&&srvOn[p.srv];
- L.color=colorMode==='type'?AP.materials[p.mat]:colorMode==='service'?AP.services[p.srv]:SC.LV[p.lv][0];}}
+ L.color=colorMode==='type'?AP.materials[p.mat]:colorMode==='service'?AP.services[p.srv]:p.check?'#dc1e1e':SC.LV[p.lv][0];
+ if(hiFit&&p.fit&&colorMode!=='level')L.color=p.check?'#ff3b30':'#f4f6f8';}}
 applyStyle();let showGrid=C.grids.visible,showCtl=C.control.visible,showSecL=true;
 const cam={tx:0,ty:0,tz:0,dist:300,az:-60,el:35,ortho:C.defaults.ortho};
 let cutOn=C.defaults.cutOn,cutZ=9;
@@ -204,11 +205,14 @@ const dp=C.decimals;let picks=[];const pop=$('pop');
 function showPick(h){const i=w2info(h.w);picks.push({w:h.w,i,el:h.el,type:h.type||'Surface'});if(picks.length>2)picks.shift();selEl=h.el;renderPop();}
 let selEl=null;
 function layerName(el){const L=C.layers[el.l];return el.pipe?'Underground pipe':L?L.name:'Point at ground level';}
-function pipeAt(p,i){const x=p.w[0],y=p.w[1],z=p.w[2]/zEx,a=p.el.pipe.a,b=p.el.pipe.b,d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];
- let t=((x-a[0])*d[0]+(y-a[1])*d[1]+(z-a[2])*d[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);t=Math.max(0,Math.min(1,t));return{E:a[0]+d[0]*t+REF.E,N:a[1]+d[1]*t+REF.N,Z:a[2]+d[2]*t,slope:Math.abs(d[2])/(Math.hypot(d[0],d[1])||1e-6)};}
+function onSeg(a,b,x,y,z){const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]];let t=((x-a[0])*d[0]+(y-a[1])*d[1]+(z-a[2])*d[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]||1e-9);t=Math.max(0,Math.min(1,t));
+ const q=[a[0]+d[0]*t,a[1]+d[1]*t,a[2]+d[2]*t];return{q,d,dist:Math.hypot(x-q[0],y-q[1],z-q[2])};}
+function pipeAt(p,i){const x=p.w[0],y=p.w[1],z=p.w[2]/zEx;let best=null;for(const s of p.el.pipe.segs){const r=onSeg(s[0],s[1],x,y,z);if(!best||r.dist<best.dist){best=r;best.od=s[2];}}
+ const q=best.q,d=best.d;return{E:q[0]+REF.E,N:q[1]+REF.N,Z:q[2],od:best.od,slope:Math.abs(d[2])/(Math.hypot(d[0],d[1])||1e-6)};}
 function pipeRows(p){const q=p.el.pipe;if(!q)return'';const c=pipeAt(p),r=(k,v)=>'<div class="row s"><span>'+k+'</span><b>'+v+'</b></div>';
- return '<div class="sep"></div>'+r('Line',esc(q.tag))+r('Type',q.mat+' '+q.size)+r('Outside dia.',Math.round(q.od*1000)+' mm')+r('Carries',esc(q.srv))+((window.APP_CONFIG.lines||{})[q.tag]?'<div class="pe">'+esc(window.APP_CONFIG.lines[q.tag])+'</div>':'')+
- r('Axis E',c.E.toFixed(3))+r('Axis N',c.N.toFixed(3))+'<div class="row"><span>Axis level (CL)</span><b>'+c.Z.toFixed(2)+'</b></div>'+r('Top (outside)',(c.Z+q.od/2).toFixed(2))+r('Bottom (outside)',(c.Z-q.od/2).toFixed(2))+
+ const f=q.fit,fr=f?f.info.map(x=>r(x[0],esc(x[1]))).join('')+'<div class="pe" style="color:'+(f.status.indexOf('CHECK')===0?'#dc1e1e':'#5b6b7a')+'">'+esc(f.status)+'</div>':'';
+ return '<div class="sep"></div>'+fr+r('Line',esc(q.tag))+r('Type',q.mat+' '+q.size)+r('Outside dia.',Math.round(c.od*1000)+' mm')+r('Carries',esc(q.srv))+((window.APP_CONFIG.lines||{})[q.tag]?'<div class="pe">'+esc(window.APP_CONFIG.lines[q.tag])+'</div>':'')+
+ r('Axis E',c.E.toFixed(3))+r('Axis N',c.N.toFixed(3))+'<div class="row"><span>Axis level (CL)</span><b>'+c.Z.toFixed(2)+'</b></div>'+r('Top (outside)',(c.Z+c.od/2).toFixed(2))+r('Bottom (outside)',(c.Z-c.od/2).toFixed(2))+
  (c.slope>0.05?'<div class="pe">Sloped part: top / bottom are approximate.</div>':'')+'<div class="pe" style="color:'+SC.LV[q.lv][0]+'">'+SC.LV[q.lv][1]+'</div>';}
 function renderPop(){const p=picks[picks.length-1];if(!p){pop.style.display='none';return;}const i=p.i;let extra='';
  if(picks.length===2){const a=picks[0].i,b=i;const dh=Math.hypot(b.E-a.E,b.N-a.N),dz=b.Z-a.Z;extra='<div class="sep"></div><div class="row"><span>From previous point</span></div><div class="row"><span>Horizontal</span><b>'+dh.toFixed(3)+' m</b></div><div class="row"><span>ΔZ</span><b>'+(dz>=0?'+':'')+dz.toFixed(3)+' m</b></div><div class="row"><span>Slope dist.</span><b>'+Math.hypot(dh,dz).toFixed(3)+' m</b></div>';}
@@ -302,13 +306,15 @@ function buildPanel(){
  const L=$('layers');L.innerHTML='';
  const head=t=>{const h=document.createElement('h3');h.textContent=t;L.appendChild(h);};
  const add=(label,color,get,set)=>{const d=document.createElement('label');d.className='ly';d.innerHTML='<input type="checkbox" '+(get()?'checked':'')+'><i style="background:'+color+'"></i><span>'+esc(label)+'</span>';d.querySelector('input').onchange=e=>{set(e.target.checked);applyStyle();if(selEl&&!vis[selEl.l]){selEl=null;picks=[];renderPop();}req();};L.appendChild(d);};
- const len={};for(const e of EL)if(e.pipe){const q=e.pipe,l=Math.hypot(q.b[0]-q.a[0],q.b[1]-q.a[1],q.b[2]-q.a[2]);len[q.mat]=(len[q.mat]||0)+l;len[q.srv]=(len[q.srv]||0)+l;}
+ const len={};for(const e of EL)if(e.pipe){const q=e.pipe,l=q.segs.reduce((n,s)=>n+Math.hypot(s[1][0]-s[0][0],s[1][1]-s[0][1],s[1][2]-s[0][2]),0);len[q.mat]=(len[q.mat]||0)+l;len[q.srv]=(len[q.srv]||0)+l;}
+ const nf={elbow:0,tee:0,reducer:0};for(const e of EL)if(e.pipe&&e.pipe.fit)nf[e.pipe.fit.kind]++;
  const off='#9aa5b1';
  head('Colour pipes by');const m=document.createElement('div');m.className='modes';
  [['type','Pipe type'],['service','What it carries'],['level','Level check']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;if(k===colorMode)b.className='on';b.onclick=()=>{colorMode=k;applyStyle();buildPanel();req();window.dispatchEvent(new Event('recolor'));};m.appendChild(b);});L.appendChild(m);
  if(colorMode==='level'){const d=document.createElement('div');d.className='small';d.innerHTML='<b style="color:#1e9e3c">Green</b> level on drawing · <b style="color:#286edc">Blue</b> interpolated · <b style="color:#dc1e1e">Red</b> needs checking';L.appendChild(d);}
  head('Pipe type');for(const k in AP.materials)add(k+' ('+Math.round(len[k]||0)+' m)',colorMode==='type'?AP.materials[k]:off,()=>matOn[k],v=>matOn[k]=v);
  head('What it carries');for(const k in AP.services)if(len[k])add(k+' ('+Math.round(len[k])+' m)',colorMode==='service'?AP.services[k]:off,()=>srvOn[k],v=>srvOn[k]=v);
+ head('Fittings');add('Highlight fittings: white = on drawing, red = to check ('+nf.elbow+' elbows, '+nf.tee+' tees, '+nf.reducer+' reducers)','#f4f6f8',()=>hiFit,v=>hiFit=v);
  head('Buildings');for(const k in C.layers){const q=C.layers[k];if(!q.building)continue;add(q.name,q.color,()=>vis[k],v=>vis[k]=v);if(q.link){const l=document.createElement('a');l.href=q.link;l.target='_blank';l.rel='noopener';l.className='small blink';l.textContent='Open the detailed model ↗';L.appendChild(l);}}
  add('Buildings in progress','#f2a61a',()=>showProg,v=>showProg=v);
  head('Drawing');add('Flow direction arrows','#f5e533',()=>showFlow,v=>showFlow=v);add('Site plan lines (at FGL)','#6b7885',()=>showSite,v=>showSite=v);add('Transparent ground (FGL +'+AP.ground.toFixed(2)+')','#9e855c',()=>showGround,v=>showGround=v);
@@ -339,8 +345,8 @@ $('bsn').onclick=()=>{snapOn=!snapOn;syncSnapUI();};
  box.innerHTML=defs.map(d=>'<label class="opt" style="display:inline-flex;margin-right:10px"><input type="checkbox" data-k="'+d[0]+'" checked><span>'+d[1]+'</span></label>').join('');
  box.querySelectorAll('input').forEach(i=>i.onchange=()=>{snapKinds[i.dataset.k]=i.checked;});})();
 // ---------------------------------------------------------------- my location (GPS)
-function nearestPipe(x,y){let best=null;for(const e of EL){const q=e.pipe;if(!q||!vis[e.l])continue;const dx=q.b[0]-q.a[0],dy=q.b[1]-q.a[1],L2=dx*dx+dy*dy||1e-9;let t=((x-q.a[0])*dx+(y-q.a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));
- const d=Math.hypot(x-q.a[0]-dx*t,y-q.a[1]-dy*t);if(!best||d<best.d)best={d,q,cl:q.a[2]+(q.b[2]-q.a[2])*t};}return best;}
+function nearestPipe(x,y){let best=null;for(const e of EL){const q=e.pipe;if(!q||!vis[e.l])continue;for(const s of q.segs){const a=s[0],b=s[1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1e-9;let t=((x-a[0])*dx+(y-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));
+ const d=Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t);if(!best||d<best.d)best={d,q,cl:a[2]+(b[2]-a[2])*t};}}return best;}
 function nearText(x,y){const n=nearestPipe(x,y);return n?'Nearest pipe: <b>'+esc(n.q.tag)+'</b> '+n.q.mat+' '+n.q.size+' · '+n.d.toFixed(1)+' m from its axis (plan) · CL '+n.cl.toFixed(2):'';}
 function gpsMsg(t){$('gpsm').innerHTML=t;}
 function gpsLayout(){if(!gps.has)return;const l=en2loc(gps.E,gps.N);gps.lx=l[0];gps.ly=l[1];const w=loc2w(l[0],l[1],0);const sf=surfaceAt(w[0],w[1]);
@@ -365,6 +371,6 @@ $('team').textContent=C.team;const _tb=$('tools'),_bl=$('bloc');G.points.forEach
 window.addEventListener('resize',req);window.addEventListener('keydown',e=>{if(e.key==='Escape'){picks=[];selEl=null;renderPop();req();}});
 if(window.innerWidth<700)$('panel').classList.add('hide');
 rebuild();fit();syncUI();
-window.__viewer={project:w=>project(w,matrices()),cam,pick,snapAt,queryAt,infoOf,hooks,setSecLine,w2info,loc2w,loc2en,en2loc,loc2w,req,draw,D,C,vis,get EL(){return EL;},get zEx(){return zEx;},get mode(){return mode;},setColorMode(m){colorMode=m;applyStyle();buildPanel();req();},setGround(v){showGround=v;buildPanel();req();},syncUI,get bounds(){return bounds;},setMode(m){mode=m;rebuild();syncUI();},showPick,setZ(z){zEx=z;rebuild();},gpsPos,gps,setView,fit,flyTo,get snapOn(){return snapOn;},set snapOn(v){snapOn=v;syncSnapUI();}};
+window.__viewer={setHiFit:x=>{hiFit=x;applyStyle();buildPanel();req();},project:w=>project(w,matrices()),cam,pick,snapAt,queryAt,infoOf,hooks,setSecLine,w2info,loc2w,loc2en,en2loc,loc2w,req,draw,D,C,vis,get EL(){return EL;},get zEx(){return zEx;},get mode(){return mode;},setColorMode(m){colorMode=m;applyStyle();buildPanel();req();},setGround(v){showGround=v;buildPanel();req();},syncUI,get bounds(){return bounds;},setMode(m){mode=m;rebuild();syncUI();},showPick,setZ(z){zEx=z;rebuild();},gpsPos,gps,setView,fit,flyTo,get snapOn(){return snapOn;},set snapOn(v){snapOn=v;syncSnapUI();}};
 document.dispatchEvent(new Event('tankready'));
 })();
