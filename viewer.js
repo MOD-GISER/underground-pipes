@@ -121,7 +121,7 @@ function buildExtra(){const z=AP.ground*zEx,S=window.SITEPLAN||[],L=[];for(let k
  ringBuf=mkBuf(ringBuf,R);ringN=R.length/3;
  const X=[];exLabels=[];for(const q of (AP.exits||[])){const x=q.E-REF.E,y=q.N-REF.N,r=2.2;for(let k=0;k<48;k++){const a=k/48*2*Math.PI,b=(k+1)/48*2*Math.PI;X.push(x+r*Math.cos(a),y+r*Math.sin(a),q.Z*zEx,x+r*Math.cos(b),y+r*Math.sin(b),q.Z*zEx);}
   X.push(x-r,y,q.Z*zEx,x+r,y,q.Z*zEx,x,y-r,q.Z*zEx,x,y+r,q.Z*zEx);
-  exLabels.push({n:q.line+' '+q.size+' leaves the '+(AP.exitsText||'building')+' here (axis '+q.Z.toFixed(2)+')',p:[x,y,q.Z*zEx+3]});}
+  exLabels.push({n:q.line+' '+q.size+' exit (axis '+q.Z.toFixed(2)+')',p:[x,y,q.Z*zEx+3]});}
  exBuf=mkBuf(exBuf,X);exN=X.length/3;
  let b0=bounds.lo,b1=bounds.hi;gndBuf=mkBuf(gndBuf,[b0[0],b0[1],z,b1[0],b0[1],z,b1[0],b1[1],z,b0[0],b0[1],z,b1[0],b1[1],z,b0[0],b1[1],z]);flowSig='';}
 function buildFlow(){const byId={};for(const e of EL)if(e.pipe)byId[e.pipe.id]=e;const L=[];
@@ -142,7 +142,7 @@ function buildLines(){
 }
 // ---------------------------------------------------------------- state / UI
 const vis={};for(const k in C.layers)vis[k]=C.layers[k].visible;
-const AP=window.APP_CONFIG,SC=window.SCENE;let colorMode='type',hiFit=false,showSite=true,showFlow=true,showGround=false,showProg=true,showExit=true;
+const AP=window.APP_CONFIG,SC=window.SCENE;let colorMode='type',hiFit=false,showSite=true,showFlow=true,showGround=false,showProg=true,showExit=true,showExLab=true;
 const matOn={},srvOn={};for(const k in AP.materials)matOn[k]=true;for(const k in AP.services)srvOn[k]=true;
 function applyStyle(){for(const k in C.layers){const L=C.layers[k],p=L.pipe;if(!p)continue;vis[k]=matOn[p.mat]&&srvOn[p.srv];
  L.color=colorMode==='type'?AP.materials[p.mat]:colorMode==='service'?AP.services[p.srv]:p.check?'#dc1e1e':SC.LV[p.lv][0];
@@ -263,11 +263,11 @@ function draw(){
  if(showGround){gl.enable(gl.BLEND);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.blendColor(0,0,0,0.28);gl.depthMask(false);gl.uniform3fv(U2.col,[0.62,0.52,0.36]);gl.bindBuffer(gl.ARRAY_BUFFER,gndBuf);gl.vertexAttribPointer(b,3,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,6);gl.depthMask(true);gl.disable(gl.BLEND);}
  gl.disableVertexAttribArray(b);
  // html labels
- let k=0;const want=(showGrid?gridLabels.length:0)+(showCtl?ctlLabels.length:0)+picks.length+secS.lab.length+(showProg?progLabels.length:0)+(showExit?exLabels.length:0)+1;ensureLabels(want);
+ let k=0;const want=(showGrid?gridLabels.length:0)+(showCtl?ctlLabels.length:0)+picks.length+secS.lab.length+(showProg?progLabels.length:0)+(showExit&&showExLab?exLabels.length:0)+1;ensureLabels(want);
  const put=(txt,p,cls)=>{const s=project(p,m);const d=labEls[k++];if(!s){d.style.display='none';return;}d.style.display='block';d.className='lab '+cls;d.textContent=txt;d.style.transform='translate('+s[0].toFixed(1)+'px,'+s[1].toFixed(1)+'px) translate(-50%,-50%)';};
  if(showGrid)for(const g of gridLabels)put(g.n,g.p,'g');
  if(showCtl)for(const g of ctlLabels)put(g.n,g.p,'c');
- if(showExit)for(const g of exLabels)put(g.n,g.p,'ex');
+ if(showExit&&showExLab)for(const g of exLabels)put(g.n,g.p,'ex');
  if(showProg){const near=cam.dist<420;for(const g of progLabels)put(near?g.n:AP.inProgressText,g.p,'prog');}
 
  if(showSecL)for(const g of secS.lab)if(g.n)put(g.n,g.p,'s');
@@ -322,7 +322,8 @@ function buildPanel(){
  head('What it carries');for(const k in AP.services)if(len[k])add(k+' ('+Math.round(len[k])+' m)',colorMode==='service'?AP.services[k]:off,()=>srvOn[k],v=>srvOn[k]=v);
  head('Fittings');add('Highlight fittings: white = on drawing, red = to check ('+nf.elbow+' elbows, '+nf.tee+' tees, '+nf.reducer+' reducers)','#f4f6f8',()=>hiFit,v=>hiFit=v);
  head('Buildings');for(const k in C.layers){const q=C.layers[k];if(!q.building)continue;add(q.name,q.color,()=>vis[k],v=>vis[k]=v);if(q.link){const l=document.createElement('a');l.href=q.link;l.target='_blank';l.rel='noopener';l.className='small blink';l.textContent='Open the detailed model ↗';L.appendChild(l);}}
- add('Pipe exits from the Distribution building','#ff2626',()=>showExit,v=>showExit=v);
+ add('Pipe exit rings (Distribution building)','#ff2626',()=>showExit,v=>showExit=v);
+ add('Pipe exit labels','#d82626',()=>showExLab,v=>showExLab=v);
  add('Buildings in progress','#f2a61a',()=>showProg,v=>showProg=v);
  head('Drawing');add('Flow direction arrows','#f5e533',()=>showFlow,v=>showFlow=v);add('Site plan lines (at FGL)','#6b7885',()=>showSite,v=>showSite=v);add('Transparent ground (FGL +'+AP.ground.toFixed(2)+')','#9e855c',()=>showGround,v=>showGround=v);
  add('Building names',C.control.color,()=>showCtl,v=>showCtl=v);add('Section line',C.secColor,()=>showSecL,v=>showSecL=v);
