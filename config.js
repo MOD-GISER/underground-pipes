@@ -26,9 +26,9 @@ window.APP_CONFIG = {
     'UG-06': 'Intermediate pump station bypass → overflow bypass chamber',
     'UG-07': 'Final tanks E, F, G, H → chlorine contact tank',
     'UG-07A': 'Final tanks E, F, G, H → chlorine contact tank',
-    'UG-08': 'Main distribution chamber → secondary distribution chamber, tanks I, J, K, L',
-    'UG-09': 'Main distribution chamber → secondary distribution chamber, tanks E, F, G, H',
-    'UG-10': 'Main distribution chamber → secondary distribution chamber, tanks A, B, C, D',
+    'UG-08': 'Distribution building → secondary distribution chamber, tanks I, J, K, L',
+    'UG-09': 'Distribution building → secondary distribution chamber, tanks E, F, G, H',
+    'UG-10': 'Distribution building → secondary distribution chamber, tanks A, B, C, D',
     'UG-11': 'Sludge, final tanks A, B, C, D, G, H → RAS/WAS pump station',
     'UG-11A': 'Sludge, final tanks → RAS/WAS pump station',
     'UG-11B': 'Sludge, final tanks → RAS/WAS pump station',
@@ -67,8 +67,16 @@ window.APP_CONFIG = {
   // modelled buildings (files in buildings/)
   buildings: {
     aeration:  { color: '#aab4be', link: 'https://mod-giser.github.io/aeration-tank/' },
-    thickener: { color: '#c9b79c', link: 'https://mod-giser.github.io/thickener-tank/' }
+    thickener: { color: '#c9b79c', link: 'https://mod-giser.github.io/thickener-tank/' },
+    distribution: { color: '#c9a227', link: 'https://mod-giser.github.io/aeration-tank/' }
   },
+  // where pipes leave a modelled building (E, N, axis level of the pipe end). Edit / add lines freely.
+  exitsText: 'Distribution building',
+  exits: [
+    { line: 'UG-08', size: 'DN2600', E: 774474.3, N: 3450615.4, Z: -1.33, to: 'secondary distribution chamber, tanks I, J, K, L' },
+    { line: 'UG-09', size: 'DN2600', E: 774477.5, N: 3450609.8, Z: -1.33, to: 'secondary distribution chamber, tanks E, F, G, H' },
+    { line: 'UG-10', size: 'DN2600', E: 774482.4, N: 3450602.6, Z: -1.36, to: 'secondary distribution chamber, tanks A, B, C, D' }
+  ],
   // buildings that have no model yet: add / rename / delete lines here
   inProgressText: 'in progress',
   inProgress: [

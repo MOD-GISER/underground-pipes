@@ -24,3 +24,7 @@ Elbows (mitred), tees and reducers are in `pipes-data.js` (`PIPES.fit`).
 - Layers panel: "Highlight fittings" shows them in white, and the ones to check in red.
 
 Note: elbows keep their own coordinates. If you move a pipe row by hand, move its elbow in `PIPES.fit` too.
+
+
+## Distribution building
+The Distribution building (from the aeration-tank model, layer `chamber`) is shown as its own building/layer. The three DN2600 pipes that leave it (UG-08, UG-09, UG-10) are marked with red rings and labels; toggle under Layers → "Pipe exits from the Distribution building". Edit the `exits` list in `config.js` to change them.
