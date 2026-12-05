@@ -153,8 +153,10 @@ let cutOn=C.defaults.cutOn,cutZ=9;
 function fit(){const b=bounds;cam.tx=(b.lo[0]+b.hi[0])/2;cam.ty=(b.lo[1]+b.hi[1])/2;cam.tz=(b.lo[2]+b.hi[2])/2;cam.dist=Math.hypot(b.hi[0]-b.lo[0],b.hi[1]-b.lo[1])*0.85;}
 function flyTo(i){const p=G.points[i],w=loc2w(p.x,p.y,0);cam.tx=w[0];cam.ty=w[1];cam.tz=2*zEx;cam.dist=Math.max(60,p.dist);req();}
 function setView(v){if(v==='plan'){cam.el=89.9;cam.az=-90;cam.ortho=true;}else if(v==='3d'){cam.el=32;cam.az=-62;cam.ortho=false;}fit();syncUI();}
+const walk={on:false,x:0,y:0,z:0,yaw:0,pitch:0,keys:{},fly:null,eyeH:1.7,speed:6};
 function matrices(){
- const w=cv.clientWidth,h=cv.clientHeight,asp=w/h;const el=rad(cam.el),az=rad(cam.az);
+ const w=cv.clientWidth,h=cv.clientHeight,asp=w/h;
+ if(walk.on){const cp=Math.cos(walk.pitch),eye=[walk.x,walk.y,walk.z];const V=M.look(eye,[eye[0]+cp*Math.cos(walk.yaw),eye[1]+cp*Math.sin(walk.yaw),eye[2]+Math.sin(walk.pitch)],[0,0,1]);const P=M.persp(rad(65),asp,0.08,4000);return{V,P,VP:M.mul(P,V),eye};}const el=rad(cam.el),az=rad(cam.az);
  const eye=[cam.tx+cam.dist*Math.cos(el)*Math.cos(az),cam.ty+cam.dist*Math.cos(el)*Math.sin(az),cam.tz+cam.dist*Math.sin(el)];
  const V=M.look(eye,[cam.tx,cam.ty,cam.tz],[0,0,1]);
  const P=cam.ortho?M.ortho(cam.dist*0.5*asp,cam.dist*0.5,cam.dist*0.01,cam.dist*8):M.persp(rad(38),asp,cam.dist*0.01,cam.dist*10);
@@ -276,6 +278,37 @@ function draw(){
  for(;k<labEls.length;k++)labEls[k].style.display='none';
  placePop(m);
 }
+// ---------------------------------------------------------------- walk-through
+function walkMove(f,s,u){const c=Math.cos(walk.yaw),n=Math.sin(walk.yaw);walk.x+=c*f-n*s;walk.y+=n*f+c*s;walk.z+=u;}
+function pipeLines(){const o={},P=window.PIPES;if(!P)return o;for(const r of P.rows){(o[r[1]]=o[r[1]]||[]).push(r);}return o;}
+function flyPath(tag){const rows=pipeLines()[tag]||[],o=window.PIPES.origin,pts=[];
+ const add=(x,y,z)=>{const p=[x+o[0]-REF.E,y+o[1]-REF.N,z*zEx];const q=pts[pts.length-1];if(!q||Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])>0.05)pts.push(p);};
+ for(const r of rows){add(r[7],r[8],r[9]);add(r[10],r[11],r[12]);}
+ const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1],pts[i][2]-pts[i-1][2]));return{pts,cum,len:cum[cum.length-1]||0};}
+function flyAt(F,s){s=Math.max(0,Math.min(F.len,s));let i=1;while(i<F.cum.length-1&&F.cum[i]<s)i++;const a=F.pts[i-1],b=F.pts[i],L=(F.cum[i]-F.cum[i-1])||1,t=(s-F.cum[i-1])/L;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
+function startFly(tag,rev){const F=flyPath(tag);if(F.pts.length<2)return;walk.fly={F,s:rev?F.len:0,dir:rev?-1:1,tag};walkUI();loop();}
+let lastT=0,looping=false;
+function loop(){if(looping)return;looping=true;lastT=performance.now();const step=now=>{const dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
+ if(!walk.on){looping=false;return;}
+ const k=walk.keys,sp=walk.speed*(k.Shift?3:1);
+ if(walk.fly){const f=walk.fly;f.s+=f.dir*walk.speed*dt*(k.Shift?3:1);
+  if(f.s<=0||f.s>=f.F.len){f.s=Math.max(0,Math.min(f.F.len,f.s));walk.fly=null;walkUI();}
+  const p=flyAt(f.F,f.s),q=flyAt(f.F,f.s+f.dir*6);const out=!$('win').checked;walk.x=p[0];walk.y=p[1];walk.z=p[2]+(out?4*zEx:0);
+  const dx=q[0]-p[0],dy=q[1]-p[1];if(Math.hypot(dx,dy)>0.01){let ty=Math.atan2(dy,dx),d=ty-walk.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));walk.yaw+=d*Math.min(1,dt*3);}
+  walk.pitch+=((out?-0.3:0)-walk.pitch)*Math.min(1,dt*2);}
+ else{const f=(k.w||k.ArrowUp||k.fwd?1:0)-(k.s||k.ArrowDown||k.back?1:0),s=(k.d||k.ArrowRight||k.right?1:0)-(k.a||k.ArrowLeft||k.left?1:0),u=(k.e||k.up?1:0)-(k.q||k.down?1:0);
+  if(f||s||u)walkMove(f*sp*dt,s*sp*dt,u*sp*dt*0.6);
+  if(k.ArrowLeft&&0){}}
+ req();
+ if(walk.fly||Object.values(k).some(x=>x))requestAnimationFrame(step);else looping=false;};requestAnimationFrame(step);}
+function walkUI(){const h=$('walkhud');if(!h)return;h.style.display=walk.on?'flex':'none';$('bwalk').classList.toggle('on',walk.on);const b=$('wfly');if(b)b.textContent=walk.fly?'Stop':'Fly along pipe';}
+function enterWalk(){const m=matrices();walk.x=cam.tx;walk.y=cam.ty;walk.z=Math.max(AP.ground,cam.tz/zEx)*zEx+walk.eyeH*zEx;
+ walk.yaw=rad(cam.az+180);walk.pitch=0;walk.on=true;walk.fly=null;cam.ortho=false;picks=[];selEl=null;renderPop();walkUI();req();}
+function exitWalk(){walk.on=false;walk.fly=null;walk.keys={};cam.tx=walk.x;cam.ty=walk.y;cam.tz=walk.z;cam.dist=60;cam.az=deg(walk.yaw)+180;cam.el=30;walkUI();syncUI();}
+window.addEventListener('keydown',e=>{if(!walk.on||/INPUT|SELECT|TEXTAREA/.test((e.target.tagName||'')))return;const k=e.key.length===1?e.key.toLowerCase():e.key;if(['w','a','s','d','q','e','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Shift'].includes(k)){e.preventDefault();
+ if(k==='ArrowLeft'||k==='ArrowRight'){walk.yaw+=(k==='ArrowLeft'?0.06:-0.06);req();return;}
+ walk.keys[k]=true;loop();}});
+window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;delete walk.keys[k];});
 let raf=0;function req(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw();});}
 // ---------------------------------------------------------------- input
 let drag=null,pts=new Map(),moved=0;
@@ -285,8 +318,10 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(
 cv.addEventListener('pointermove',e=>{
  if(!pts.has(e.pointerId)){hover(e);return;}
  const prev=pts.get(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(walk.on&&pts.size>=2)return;
  if(pts.size>=2){const d=pinchDist(),c=pinchCtr();if(drag&&drag.d0){cam.dist=Math.max(2,Math.min(4000,cam.dist*drag.d0/d));panBy(c.x-drag.c0.x,c.y-drag.c0.y);drag.d0=d;drag.c0=c;moved=99;req();}return;}
  const dx=e.clientX-prev.x,dy=e.clientY-prev.y;moved+=Math.abs(dx)+Math.abs(dy);if(!drag)return;
+ if(walk.on){snapm.style.display='none';walk.yaw+=dx*0.0045;walk.pitch=Math.max(-1.45,Math.min(1.45,walk.pitch+dy*0.0045));req();return;}
  if(drag.btn===2||drag.shift||drag.btn===1||(cam.ortho&&cam.el>=89))panBy(dx,dy);else{snapm.style.display='none';cam.az-=dx*0.4;cam.el=Math.max(2,Math.min(89.9,cam.el+dy*0.4));if(cam.ortho&&cam.el<89){cam.ortho=false;syncUI();}}
  req();});
 function pinchDist(){if(pts.size<2)return 0;const a=[...pts.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}
@@ -301,9 +336,9 @@ cv.addEventListener('pointerup',e=>{const was=pts.size;pts.delete(e.pointerId);
  if(pts.size===0)drag=null;});
 cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);drag=null;});
 function groundAt(px,py){const r=ray(px,py,matrices());if(Math.abs(r.d[2])<1e-6)return null;const t=(cam.tz-r.o[2])/r.d[2];return t>0?[r.o[0]+r.d[0]*t,r.o[1]+r.d[1]*t]:null;}
-cv.addEventListener('wheel',e=>{e.preventDefault();snapm.style.display='none';const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;const g0=groundAt(px,py);
+cv.addEventListener('wheel',e=>{e.preventDefault();snapm.style.display='none';if(walk.on){walkMove(-e.deltaY*0.012,0,0);req();return;}const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;const g0=groundAt(px,py);
  cam.dist=Math.max(2,Math.min(4000,cam.dist*Math.exp(e.deltaY*0.0012)));const g1=groundAt(px,py);if(g0&&g1){cam.tx+=g0[0]-g1[0];cam.ty+=g0[1]-g1[1];}req();},{passive:false});
-cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect();const h=pick(e.clientX-r.left,e.clientY-r.top);if(h){cam.tx=h.w[0];cam.ty=h.w[1];cam.tz=h.w[2];req();}});
+cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect();const h=pick(e.clientX-r.left,e.clientY-r.top);if(walk.on){if(h){walk.fly=null;walk.x=h.w[0];walk.y=h.w[1];walk.z=Math.max(h.w[2],AP.ground*zEx)+walk.eyeH*zEx;walkUI();req();}return;}if(h){cam.tx=h.w[0];cam.ty=h.w[1];cam.tz=h.w[2];req();}});
 let hv=0;function hover(e){const now=performance.now();if(now-hv<45)return;hv=now;const r=cv.getBoundingClientRect();const h=queryAt(e.clientX-r.left,e.clientY-r.top,false);const el=$('hov');
  showSnapMark(h);if(hooks.move)hooks.move(h?infoOf(h):null);
  if(!h){el.textContent='E – , N – , Z –';return;}const i=w2info(h.w);el.textContent='E '+i.E.toFixed(3)+'   N '+i.N.toFixed(3)+'   Z '+i.Z.toFixed(3)+'   ·   '+(h.type!=='Surface'?h.type+' · ':'')+h.el.n;}
@@ -334,6 +369,11 @@ function syncUI(){$('ze').value=zEx;$('zev').textContent=zEx.toFixed(1)+'×';$('
 $('ze').oninput=e=>{zEx=parseFloat(e.target.value);$('zev').textContent=zEx.toFixed(1)+'×';rebuild();picks=[];renderPop();req();};
 $('cut').onchange=e=>{cutOn=e.target.checked;req();};$('cz').oninput=e=>{cutZ=parseFloat(e.target.value);$('czv').textContent=cutZ.toFixed(2);req();};
 $('orth').onchange=e=>{cam.ortho=e.target.checked;req();};
+$('bwalk').onclick=()=>{walk.on?exitWalk():enterWalk();};$('wexit').onclick=exitWalk;
+{const sel=$('wline');Object.keys(pipeLines()).forEach(t=>{const o=document.createElement('option');o.value=t;o.textContent=t;sel.appendChild(o);});
+ $('wfly').onclick=()=>{if(walk.fly){walk.fly=null;walkUI();}else startFly(sel.value,$('wrev').checked);};
+ $('wspd').oninput=e=>{walk.speed=+e.target.value;$('wspv').textContent=walk.speed+' m/s';};
+ for(const [id,key] of [['wf','fwd'],['wb','back'],['wl','left'],['wr','right'],['wu','up'],['wd','down']]){const b=$(id);const on=e=>{e.preventDefault();walk.fly=null;walk.keys[key]=true;walkUI();loop();},off=()=>{delete walk.keys[key];};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);}}
 $('b3').onclick=()=>setView('3d');$('bp').onclick=()=>setView('plan');$('bf').onclick=()=>{fit();req();};
 function surfaceAt(wx,wy){const o=[wx,wy,200*zEx];const r={o,d:[0,0,-1]};let bt=1e12,bel=null,best=null;
  for(const e of EL){if(!vis[e.l])continue;if(!hitBox(r,e.mn,e.mx))continue;const P=e.pos;for(let t=0;t<e.nt;t++){const q=t*9;

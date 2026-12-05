@@ -28,3 +28,6 @@ Note: elbows keep their own coordinates. If you move a pipe row by hand, move it
 
 ## Distribution building
 The Distribution building (from the aeration-tank model, layer `chamber`) is shown as its own building/layer. The three DN2600 pipes that leave it (UG-08, UG-09, UG-10) are marked with red rings and labels; toggle under Layers → "Pipe exits from the Distribution building". Edit the `exits` list in `config.js` to change them.
+
+## Walk-through
+Press **Walk** in the top bar. Drag to look, W A S D / arrows / on-screen pad to move, Q E down / up, Shift = fast, double-click = go there. Pick a line and press **Fly along pipe** to travel along it (inside the pipe, or just above it when "Inside pipe" is off).
