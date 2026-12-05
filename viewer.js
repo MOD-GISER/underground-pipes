@@ -167,8 +167,8 @@ function ray(px,py,m){const inv=M.inv(m.VP);const nx=px/cv.clientWidth*2-1,ny=1-
  const a=M.tp(inv,nx,ny,-1,1),b=M.tp(inv,nx,ny,1,1);const A=[a[0]/a[3],a[1]/a[3],a[2]/a[3]],B=[b[0]/b[3],b[1]/b[3],b[2]/b[3]];
  let d=[B[0]-A[0],B[1]-A[1],B[2]-A[2]];const l=Math.hypot(d[0],d[1],d[2]);d=d.map(x=>x/l);return{o:A,d};}
 function hitBox(r,mn,mx){let t0=0,t1=1e12;for(let i=0;i<3;i++){const inv=1/(r.d[i]||1e-12);let a=(mn[i]-r.o[i])*inv,b=(mx[i]-r.o[i])*inv;if(a>b){const t=a;a=b;b=t;}t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1)return false;}return true;}
-function rayHit(r,cz){let best=1e12,bel=null;
- for(const e of EL){if(!vis[e.l])continue;if(!hitBox(r,e.mn,e.mx))continue;const P=e.pos;
+function rayHit(r,cz,solid){let best=1e12,bel=null;
+ for(const e of EL){if(!vis[e.l])continue;if(solid&&!(C.layers[e.l]&&C.layers[e.l].building))continue;if(!hitBox(r,e.mn,e.mx))continue;const P=e.pos;
   for(let t=0;t<e.nt;t++){const o=t*9;
    const e1x=P[o+3]-P[o],e1y=P[o+4]-P[o+1],e1z=P[o+5]-P[o+2],e2x=P[o+6]-P[o],e2y=P[o+7]-P[o+1],e2z=P[o+8]-P[o+2];
    const hx=r.d[1]*e2z-r.d[2]*e2y,hy=r.d[2]*e2x-r.d[0]*e2z,hz=r.d[0]*e2y-r.d[1]*e2x;const a=e1x*hx+e1y*hy+e1z*hz;if(Math.abs(a)<1e-12)continue;
@@ -279,7 +279,12 @@ function draw(){
  placePop(m);
 }
 // ---------------------------------------------------------------- walk-through
-function walkMove(f,s,u){const c=Math.cos(walk.yaw),n=Math.sin(walk.yaw);walk.x+=c*f-n*s;walk.y+=n*f+c*s;walk.z+=u;}
+function blocked(dx,dy,dz){const L=Math.hypot(dx,dy,dz);if(L<1e-9)return false;const d=[dx/L,dy/L,dz/L],pad=0.45;
+ for(const h of [0,-0.9*zEx]){const z0=Math.max(walk.z+h,(AP.ground+0.2)*zEx);const hit=rayHit({o:[walk.x,walk.y,z0],d},1e9,true);if(hit&&hit.t<L+pad)return true;}return false;}
+function walkMove(f,s,u){const c=Math.cos(walk.yaw),n=Math.sin(walk.yaw);let dx=c*f-n*s,dy=n*f+c*s,dz=u;
+ if(!blocked(dx,dy,0)){walk.x+=dx;walk.y+=dy;}else{if(!blocked(dx,0,0))walk.x+=dx;else if(!blocked(0,dy,0))walk.y+=dy;}
+ if(dz&&!blocked(0,0,dz))walk.z+=dz;
+ walk.z=Math.max(walk.z,(AP.ground+0.3)*zEx);}
 function pipeLines(){const o={},P=window.PIPES;if(!P)return o;for(const r of P.rows){(o[r[1]]=o[r[1]]||[]).push(r);}return o;}
 function flyPath(tag){const rows=pipeLines()[tag]||[],o=window.PIPES.origin,pts=[];
  const add=(x,y,z)=>{const p=[x+o[0]-REF.E,y+o[1]-REF.N,z*zEx];const q=pts[pts.length-1];if(!q||Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])>0.05)pts.push(p);};
@@ -338,7 +343,7 @@ cv.addEventListener('pointercancel',e=>{pts.delete(e.pointerId);drag=null;});
 function groundAt(px,py){const r=ray(px,py,matrices());if(Math.abs(r.d[2])<1e-6)return null;const t=(cam.tz-r.o[2])/r.d[2];return t>0?[r.o[0]+r.d[0]*t,r.o[1]+r.d[1]*t]:null;}
 cv.addEventListener('wheel',e=>{e.preventDefault();snapm.style.display='none';if(walk.on){walkMove(-e.deltaY*0.012,0,0);req();return;}const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;const g0=groundAt(px,py);
  cam.dist=Math.max(2,Math.min(4000,cam.dist*Math.exp(e.deltaY*0.0012)));const g1=groundAt(px,py);if(g0&&g1){cam.tx+=g0[0]-g1[0];cam.ty+=g0[1]-g1[1];}req();},{passive:false});
-cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect();const h=pick(e.clientX-r.left,e.clientY-r.top);if(walk.on){if(h){walk.fly=null;walk.x=h.w[0];walk.y=h.w[1];walk.z=Math.max(h.w[2],AP.ground*zEx)+walk.eyeH*zEx;walkUI();req();}return;}if(h){cam.tx=h.w[0];cam.ty=h.w[1];cam.tz=h.w[2];req();}});
+cv.addEventListener('dblclick',e=>{const r=cv.getBoundingClientRect();const h=pick(e.clientX-r.left,e.clientY-r.top);if(walk.on){if(h){const rr=ray(e.clientX-r.left,e.clientY-r.top,matrices());walk.fly=null;walk.x=h.w[0]-rr.d[0]*0.9;walk.y=h.w[1]-rr.d[1]*0.9;walk.z=Math.max(h.w[2]-rr.d[2]*0.9,AP.ground*zEx)+(h.w[2]<=AP.ground*zEx+0.3?walk.eyeH*zEx:0);walkUI();req();}return;}if(h){cam.tx=h.w[0];cam.ty=h.w[1];cam.tz=h.w[2];req();}});
 let hv=0;function hover(e){const now=performance.now();if(now-hv<45)return;hv=now;const r=cv.getBoundingClientRect();const h=queryAt(e.clientX-r.left,e.clientY-r.top,false);const el=$('hov');
  showSnapMark(h);if(hooks.move)hooks.move(h?infoOf(h):null);
  if(!h){el.textContent='E – , N – , Z –';return;}const i=w2info(h.w);el.textContent='E '+i.E.toFixed(3)+'   N '+i.N.toFixed(3)+'   Z '+i.Z.toFixed(3)+'   ·   '+(h.type!=='Surface'?h.type+' · ':'')+h.el.n;}
@@ -419,6 +424,6 @@ $('team').textContent=C.team;const _tb=$('tools'),_bl=$('bloc');G.points.forEach
 window.addEventListener('resize',req);window.addEventListener('keydown',e=>{if(e.key==='Escape'){picks=[];selEl=null;renderPop();req();}});
 if(window.innerWidth<700)$('panel').classList.add('hide');
 rebuild();fit();syncUI();
-window.__viewer={setHiFit:x=>{hiFit=x;applyStyle();buildPanel();req();},project:w=>project(w,matrices()),cam,pick,snapAt,queryAt,infoOf,hooks,setSecLine,w2info,loc2w,loc2en,en2loc,loc2w,req,draw,D,C,vis,get EL(){return EL;},get zEx(){return zEx;},get mode(){return mode;},setColorMode(m){colorMode=m;applyStyle();buildPanel();req();},setGround(v){showGround=v;buildPanel();req();},syncUI,get bounds(){return bounds;},setMode(m){mode=m;rebuild();syncUI();},showPick,setZ(z){zEx=z;rebuild();},gpsPos,gps,setView,fit,flyTo,get snapOn(){return snapOn;},set snapOn(v){snapOn=v;syncSnapUI();}};
+window.__viewer={walk,setHiFit:x=>{hiFit=x;applyStyle();buildPanel();req();},project:w=>project(w,matrices()),cam,pick,snapAt,queryAt,infoOf,hooks,setSecLine,w2info,loc2w,loc2en,en2loc,loc2w,req,draw,D,C,vis,get EL(){return EL;},get zEx(){return zEx;},get mode(){return mode;},setColorMode(m){colorMode=m;applyStyle();buildPanel();req();},setGround(v){showGround=v;buildPanel();req();},syncUI,get bounds(){return bounds;},setMode(m){mode=m;rebuild();syncUI();},showPick,setZ(z){zEx=z;rebuild();},gpsPos,gps,setView,fit,flyTo,get snapOn(){return snapOn;},set snapOn(v){snapOn=v;syncSnapUI();}};
 document.dispatchEvent(new Event('tankready'));
 })();
