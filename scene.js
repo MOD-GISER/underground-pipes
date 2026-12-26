@@ -5,6 +5,7 @@ const A=window.APP_CONFIG, PI=window.PIPES, O=PI.origin;
 const elements=[], layers={};
 const SRV=Object.keys(A.services);
 const LV={'CL on drawing':['#1e9e3c','Level on drawing (CL)'],'Interpolated between CL points':['#286edc','Interpolated between CL points'],
+ 'Level held from the CL on this line':['#e08a00','Level taken from the CL point on this line (no CL label at this end)'],
  'CHECK - no CL at this end (level held)':['#dc1e1e','CHECK – no level on the drawing at this end (last level kept)'],'CHECK - level assumed':['#dc1e1e','CHECK – assumed level']};
 const pipes=PI.rows.map(r=>({id:r[0],tag:r[1],mat:r[2],size:r[3],od:r[4]/1000,srv:r[5],lv:r[6],a:[r[7],r[8],r[9]],b:[r[10],r[11],r[12]],j1:r[13],j2:r[14]}));
 function mesh(){const v=[],i=[],pr=[];let last=0;return{v,i,pr,end(){const n=i.length/3;if(n>last){pr.push(n-last);last=n;}}};}

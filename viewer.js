@@ -357,7 +357,7 @@ function buildPanel(){
  const off='#9aa5b1';
  head('Colour pipes by');const m=document.createElement('div');m.className='modes';
  [['type','Pipe type'],['service','What it carries'],['level','Level check']].forEach(([k,t])=>{const b=document.createElement('button');b.textContent=t;if(k===colorMode)b.className='on';b.onclick=()=>{colorMode=k;applyStyle();buildPanel();req();window.dispatchEvent(new Event('recolor'));};m.appendChild(b);});L.appendChild(m);
- if(colorMode==='level'){const d=document.createElement('div');d.className='small';d.innerHTML='<b style="color:#1e9e3c">Green</b> level on drawing · <b style="color:#286edc">Blue</b> interpolated · <b style="color:#dc1e1e">Red</b> needs checking';L.appendChild(d);}
+ if(colorMode==='level'){const d=document.createElement('div');d.className='small';d.innerHTML='<b style="color:#1e9e3c">Green</b> level on drawing · <b style="color:#286edc">Blue</b> interpolated · <b style="color:#e08a00">Orange</b> held from the line\'s CL · <b style="color:#dc1e1e">Red</b> needs checking';L.appendChild(d);}
  head('Pipe type');for(const k in AP.materials)add(k+' ('+Math.round(len[k]||0)+' m)',colorMode==='type'?AP.materials[k]:off,()=>matOn[k],v=>matOn[k]=v);
  head('What it carries');for(const k in AP.services)if(len[k])add(k+' ('+Math.round(len[k])+' m)',colorMode==='service'?AP.services[k]:off,()=>srvOn[k],v=>srvOn[k]=v);
  head('Fittings');add('Highlight fittings: white = on drawing, red = to check ('+nf.elbow+' elbows, '+nf.tee+' tees, '+nf.reducer+' reducers)','#f4f6f8',()=>hiFit,v=>hiFit=v);

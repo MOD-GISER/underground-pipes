@@ -13,8 +13,10 @@ New building: add `buildings/<name>.js`, one `<script>` line in index.html, and 
 Coordinates: WGS 84 / UTM 35N. Z = pipe axis level from sea level.
 
 ## Version 2 (29 Nov 2026)
-Every line (UG-01 to UG-28A) was re-traced by hand from its start to its end. Pipes shown red in "Level check"
-have no level written on the drawing at that end; confirm them on the profiles or on site.
+Every line (UG-01 to UG-28A) was re-traced by hand from its start to its end. In "Level check": green = CL label at the pipe, blue = interpolated between CL labels, orange = the pipe end has
+no CL label and takes the level of the CL label on the same line, red = level assumed or not confirmed.
+On 26 Dec four CL labels typed in a different way ("CL. -3.82" / "-3.25" / "-3.15") were added: UG-03 and UG-04 now
+fall from -3.82 to -5.19 / -5.20, and UG-19 / UG-20 run down to -3.25 / -3.15.
 
 ## Fittings (added 2026-11-30)
 Elbows (mitred), tees and reducers are in `pipes-data.js` (`PIPES.fit`).
